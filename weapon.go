@@ -5,8 +5,8 @@ import "math/rand/v2"
 type bullet int
 
 const (
-	liveBullet bullet = iota
-	blankBullet
+	Live bullet = iota
+	Blank
 )
 
 type Weapon struct {
@@ -16,7 +16,7 @@ type Weapon struct {
 
 func (w *Weapon) Load(firstRound bool) {
 	if firstRound {
-		w.bullets = []bullet{blankBullet, blankBullet, liveBullet}
+		w.bullets = []bullet{Blank, Blank, Live}
 		w.nextBulletIndex = rand.IntN(len(w.bullets))
 		return
 	}
@@ -26,13 +26,13 @@ func (w *Weapon) Load(firstRound bool) {
 	seed := 2 + rand.IntN(6+1)
 
 	for range seed / 2 {
-		w.bullets = append(w.bullets, []bullet{liveBullet, blankBullet}...)
+		w.bullets = append(w.bullets, []bullet{Live, Blank}...)
 	}
 
 	if seed%2 == 1 {
-		liveOrBlankSeed := rand.IntN(2)
+		liveOrBlank := rand.IntN(2)
 
-		w.bullets = append(w.bullets, bullet(liveOrBlankSeed))
+		w.bullets = append(w.bullets, bullet(liveOrBlank))
 	}
 
 	w.nextBulletIndex = rand.IntN(len(w.bullets))
@@ -53,17 +53,10 @@ func (w *Weapon) GetLivesAndBlanks() (int, int) {
 	lives := 0
 
 	for _, bullet := range w.bullets {
-		if bullet == liveBullet {
+		if bullet == Live {
 			lives++
 		}
 	}
 
 	return lives, len(w.bullets) - lives
-}
-
-func IsLive(bullet bullet) bool {
-	if bullet == 0 {
-		return true
-	}
-	return false
 }

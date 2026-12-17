@@ -49,7 +49,7 @@ func clearConsole() {
 	cmd.Run()
 }
 
-func delayDisplay(text string, delay time.Duration) {
+func delayDisplay(format string, delay time.Duration, a ...any) {
 	time.Sleep(delay)
-	fmt.Print(text)
+	fmt.Printf(format, a...)
 }

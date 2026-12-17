@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -21,40 +22,53 @@ func (g *Game) Run() {
 	g.dealerMove = false
 	g.weapon = Weapon{}
 
-	clearConsole()
-
 	for {
 		g.weapon.Load(g.round == 1)
-		for len(g.weapon.bullets) > 0 {
-			if g.dealerMove {
-				clearConsole()
 
+		for len(g.weapon.bullets) > 0 {
+			clearConsole()
+			delayDisplay(fmt.Sprintf("%15s %d\n\n", "[РАУНД]", g.round), menuDisplaySpeed)
+
+			if g.dealerMove {
 				g.dealerTurn()
 			} else {
-				clearConsole()
+				g.showUI()
 
-				g.playerTurn()
+				for {
+					choice, err := g.getChoice()
+					if err != nil {
+						fmt.Printf("     error: %v\n", err)
+						continue
+					}
+					err = g.playerTurn(choice)
+					if err != nil {
+						fmt.Printf("     error: %v\n", err)
+						continue
+					}
+					break
+				}
 			}
+
 			g.checkGameOver()
 		}
 		g.round++
+		g.dealerMove = false
 	}
 }
 
 func (g *Game) checkGameOver() {
 	if g.playerHealth == 0 {
 		delayDisplay("[ВЫ МЕРТВЫ.]", gameLogDisplaySpeed)
-
-		os.Exit(0)
 	} else if g.dealerHealth == 0 {
 		delayDisplay("[ДИЛЕР МЕРТВ.]", gameLogDisplaySpeed)
+	}
 
+	if g.dealerHealth == 0 || g.playerHealth == 0 {
 		os.Exit(0)
 	}
 }
 
 func (g *Game) dealerTurn() {
-	delayDisplay(fmt.Sprintf("%15s %d\n\n", "[РАУНД]", g.round), menuDisplaySpeed)
 	delayDisplay(fmt.Sprintf("%15s\n\n", "[Ход дилера...]"), menuDisplaySpeed)
 
 	time.Sleep(dealerTurn)
@@ -62,43 +76,44 @@ func (g *Game) dealerTurn() {
 	lives, blanks := g.weapon.GetLivesAndBlanks()
 
 	if blanks >= lives || lives == 0 {
-		if g.weapon.Shot() == liveBullet {
-			delayDisplay("Дилер выстрелил в себя! ", gameLogDisplaySpeed)
+		delayDisplay("Дилер выстрелил в себя! ", gameLogDisplaySpeed)
+
+		bullet := g.weapon.Shot()
+
+		switch bullet {
+		case Live:
 			delayDisplay("[БОЕВОЙ]\n", surpriseSpeed)
 			delayDisplay("Дилер -1 жизнь.\n\n", gameLogDisplaySpeed)
 
 			g.dealerHealth--
 			g.dealerMove = false
-
-			time.Sleep(gameLogDisplaySpeed)
-		} else {
-			delayDisplay("Дилер выстрелил в себя! ", gameLogDisplaySpeed)
+		case Blank:
 			delayDisplay("[ХОЛОСТОЙ]\n", surpriseSpeed)
-
-			time.Sleep(gameLogDisplaySpeed)
 		}
 	} else {
-		g.dealerMove = false
+		delayDisplay("Дилер выстрелил в вас! ", gameLogDisplaySpeed)
 
-		if g.weapon.Shot() == liveBullet {
-			fmt.Print("Дилер выстрелил в вас! ")
+		bullet := g.weapon.Shot()
+
+		switch bullet {
+		case Live:
+			g.playerHealth--
+
 			delayDisplay("[БОЕВОЙ]\n", surpriseSpeed)
 			delayDisplay("Игрок -1 жизнь.\n\n", gameLogDisplaySpeed)
-
-			g.playerHealth--
-		} else {
-			fmt.Print("Дилер выстрелил в вас! ")
+		case Blank:
 			delayDisplay("[ХОЛОСТОЙ]\n", surpriseSpeed)
-
-			time.Sleep(gameLogDisplaySpeed)
 		}
+
+		g.dealerMove = false
 	}
+
+	time.Sleep(gameLogDisplaySpeed)
 }
 
-func (g *Game) playerTurn() {
+func (g *Game) showUI() {
 	lives, blanks := g.weapon.GetLivesAndBlanks()
 
-	delayDisplay(fmt.Sprintf("%15s %d\n\n", "[РАУНД]", g.round), menuDisplaySpeed)
 	delayDisplay(fmt.Sprintf("%15s\n\n", "[Ваш ход...]"), menuDisplaySpeed)
 	delayDisplay(fmt.Sprintf("%15s %d\n", "[ВАШИ ЖИЗНИ]", g.playerHealth), menuDisplaySpeed)
 	delayDisplay(fmt.Sprintf("%15s %d", "[ЖИЗНИ ДИЛЕРА]", g.dealerHealth), menuDisplaySpeed)
@@ -106,55 +121,55 @@ func (g *Game) playerTurn() {
 	delayDisplay(fmt.Sprintf("\n%15s %d", "[ХОЛОСТЫХ]", blanks), menuDisplaySpeed)
 	delayDisplay("\n\n  1. [ВЫСТРЕЛ В СЕБЯ]", menuDisplaySpeed)
 	delayDisplay("\n  2. [ВЫСТРЕЛ В ДИЛЕРА]", menuDisplaySpeed)
-	delayDisplay("\n\n     [ВЫБОР...] ", menuDisplaySpeed)
+	delayDisplay("\n  _. [ИСПОЛЬЗОВАТЬ ПРЕДМЕТ] [SOON]\n", menuDisplaySpeed)
+}
 
-	var choice int
+func (g *Game) getChoice() (int, error) {
+	delayDisplay("\n     [ВЫБОР...] ", menuDisplaySpeed)
 
-	for {
-		input, err := intInput()
-		if err != nil {
-			fmt.Print("     [ВЫБОР...] ")
-			continue
-		}
+	input, err := intInput()
 
-		choice = input
-		break
-	}
+	return input, err
+}
 
+func (g *Game) playerTurn(choice int) error {
 	switch choice {
 	case 1:
-		if g.weapon.Shot() == liveBullet {
-			fmt.Printf("\nВы выстрелили в себя! ")
+		fmt.Printf("\nВы выстрелили в себя! ")
+
+		bullet := g.weapon.Shot()
+
+		switch bullet {
+		case Live:
 			delayDisplay("[БОЕВОЙ]\n", surpriseSpeed)
 			fmt.Print("Игрок -1 жизнь.\n\n")
 
 			g.playerHealth--
 			g.dealerMove = true
-
-			time.Sleep(gameLogDisplaySpeed)
-
-		} else {
-			fmt.Printf("\nВы выстрелили в себя! ")
+		case Blank:
 			delayDisplay("[ХОЛОСТОЙ]\n", surpriseSpeed)
-
-			time.Sleep(gameLogDisplaySpeed)
 		}
 	case 2:
-		g.dealerMove = true
+		fmt.Printf("\nВы выстрелили в дилера! ")
 
-		if g.weapon.Shot() == liveBullet {
-			fmt.Printf("\nВы выстрелили в дилера! ")
+		bullet := g.weapon.Shot()
+
+		switch bullet {
+		case Live:
 			delayDisplay("[БОЕВОЙ]\n", surpriseSpeed)
 			delayDisplay("Дилер -1 жизнь.\n\n", gameLogDisplaySpeed)
 
 			g.dealerHealth--
-
-			time.Sleep(gameLogDisplaySpeed)
-		} else {
-			fmt.Printf("\nВы выстрелили в дилера! ")
+		case Blank:
 			delayDisplay("[ХОЛОСТОЙ]\n", surpriseSpeed)
-
-			time.Sleep(gameLogDisplaySpeed)
 		}
+
+		g.dealerMove = true
+	default:
+		return errors.New("invalid input")
 	}
+
+	time.Sleep(gameLogDisplaySpeed)
+
+	return nil
 }
